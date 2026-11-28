@@ -43,6 +43,10 @@ if (!existsSync(join(installed, "Resources", "app", "resources", "relay-engine")
 	console.error("Installed app layout was not what this script expects:", installed);
 	process.exit(1);
 }
+if (!existsSync(join(installed, "Resources", "app", "resources", "caddy"))) {
+	console.error("caddy is missing from the bundled resources. Run `bun run fetch:caddy`.");
+	process.exit(1);
+}
 
 const appdir = join(tmp, "AppDir");
 await mkdir(join(appdir, "usr", "lib"), { recursive: true });

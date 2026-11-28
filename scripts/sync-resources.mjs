@@ -12,7 +12,11 @@ import { join, resolve } from "node:path";
 import { build } from "esbuild";
 
 const appRoot = resolve(import.meta.dir, "..");
-const relayRoot = resolve(process.env.LSS_SCREEN_RELAY ?? join(appRoot, "..", "screen-relay"));
+const bootstrapped = join(appRoot, ".engine", "screen-relay");
+const relayRoot = resolve(
+	process.env.LSS_SCREEN_RELAY ??
+		(existsSync(join(bootstrapped, "viewer", "main.ts")) ? bootstrapped : join(appRoot, "..", "screen-relay")),
+);
 const resources = join(appRoot, "resources");
 const viewerOut = join(resources, "viewer");
 const engineSource = join(relayRoot, "relay-engine");

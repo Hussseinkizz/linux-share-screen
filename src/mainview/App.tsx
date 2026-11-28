@@ -135,6 +135,17 @@ export function App() {
 		setState((current) => ({ ...current, mode }));
 	};
 
+	const resetTunnel = async () => {
+		setTunnelError(null);
+		setTunnelToken("");
+		setTunnelHost("");
+		try {
+			setState(await api.setTunnel({ token: "", hostname: "" }));
+		} catch (error) {
+			setTunnelError(error instanceof Error ? error.message : String(error));
+		}
+	};
+
 	const saveTunnel = async () => {
 		setTunnelError(null);
 		try {
@@ -186,7 +197,7 @@ export function App() {
 					</div>
 					<p className="hint">
 						{state.mode === "lan"
-							? "Same Wi-Fi. May show a certificate warning on the other device."
+							? "Same Wi-Fi. Gives a short address to type on the TV; it may show a certificate warning once."
 							: state.namedTunnel
 								? `Named tunnel: ${state.namedTunnel}`
 								: "Works anywhere. No certificate warning, but needs internet."}
@@ -237,8 +248,9 @@ export function App() {
 								</div>
 							)}
 							<p className="caption">
-								Open this link on your TV or phone. A new internet link can take up to a minute before
-								other devices resolve it.
+								{state.mode === "lan"
+									? "Type this short address on your TV or phone. The long token link stays hidden behind it."
+									: "Open this link on your TV or phone. A new internet link can take up to a minute before other devices resolve it."}
 							</p>
 						</div>
 					)}
@@ -280,9 +292,9 @@ export function App() {
 								<button
 									className="small"
 									disabled={sharing || busy}
-									onClick={() => { setTunnelToken(""); setTunnelHost(""); void api.setTunnel({ token: "", hostname: "" }).then(setState); }}
+									onClick={resetTunnel}
 								>
-									Use quick tunnel
+									Reset
 								</button>
 							)}
 						</div>

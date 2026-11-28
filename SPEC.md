@@ -57,7 +57,8 @@ Electrobun app (Bun main + React webview, Linux WebKitGTK)
   ├─ resources/relay-engine      patched engine (x11 + wayland), Apache-2.0
   ├─ resources/viewer/           built from ../screen-relay (index.html + viewer.js)
   ├─ resources/cloudflared       bundled tunnel client (internet mode)
-  └─ src/bun/session.ts          spawn/stop engine, token, cert, readiness, tunnel
+  ├─ resources/caddy             bundled local proxy (home network mode)
+  └─ src/bun/session.ts          spawn/stop engine, token, cert, readiness, tunnel, caddy
         ↕ Electrobun RPC
      src/mainview/               React UI (one screen)
 ```
@@ -70,9 +71,12 @@ Electrobun app (Bun main + React webview, Linux WebKitGTK)
   64-hex, mode 0600), `certs/`, `app.log`.
 - **Config:** `~/.config/linux-screen-share/config.json`, last mode/port.
 - **Stable token:** generated at first run, reused until `New link`.
-- **LAN mode:** engine binds `0.0.0.0:<port>` with native TLS and
-  `--public-origin https://<lan-ip>:<port>` (mandatory: without it the engine
-  refuses the page's WebSocket). Link `https://<lan-ip>:<port>/#token=…`.
+- **LAN mode:** engine binds `127.0.0.1:<engine-port>` with
+  `--behind-tls-proxy --public-origin https://<lan-ip>:<port>`. Bundled Caddy
+  terminates TLS on `<port>` with the self-signed certificate, redirects
+  `/<random 6-digit code>` to `/#token=…`, and reverse-proxies the rest to the
+  engine. Link `https://<lan-ip>:<port>/<code>`; the long token URL stays
+  behind it.
 - **Internet mode:** spawn bundled `cloudflared tunnel --url
   http://127.0.0.1:<port> --no-autoupdate`, parse
   `https://<random>.trycloudflare.com`, then start the engine with
@@ -91,8 +95,8 @@ Electrobun app (Bun main + React webview, Linux WebKitGTK)
 ```
 relay-engine --backend wayland| x11 --port <port> \
   --token-file <state>/token --viewer-dir <resources>/viewer \
-  [lan]  --bind 0.0.0.0 --public-origin https://<lan-ip>:<port> \
-         --tls-cert <state>/certs/cert.pem --tls-key <state>/certs/key.pem \
+  [lan]  --bind 127.0.0.1 --behind-tls-proxy \
+         --public-origin https://<lan-ip>:<caddy-port> \
   [net]  --bind 127.0.0.1 --behind-tls-proxy --public-origin https://<tunnel-host>
 ```
 
@@ -101,6 +105,9 @@ relay-engine --backend wayland| x11 --port <port> \
 - COSMIC requires the patched engine (see `engine/README.md`); stock engines
   fail with `zwlr_screencopy_manager_v1` missing.
 - Viewer assets are required at `--viewer-dir`.
+- In LAN mode Caddy listens on `<caddy-port>` with the same certificate and
+  proxies to the loopback engine; the certificate files are no longer passed
+  to the engine itself.
 
 ## 5. Decision records
 
@@ -127,22 +134,26 @@ machine.
 **Context:** the viewer requires HTTPS (or localhost); TV browsers usually
 reject self-signed certs.
 **Decision:** Internet mode (Cloudflare quick tunnel) is the recommended path
-for TVs; Home-network mode is the same-Wi-Fi path and may show one cert warning.
+for TVs; Home-network mode is the same-Wi-Fi path, uses a bundled Caddy proxy
+for a short address, and may show one cert warning.
 **Consequences:** quick-tunnel URLs are random per start; named tunnels later.
 
 ### ADR-005, Bundle binaries as app resources
-**Decision:** ship `relay-engine`, `viewer/`, `cloudflared` inside the app.
-**Consequences:** no pnpm, no CLI, no Caddy, no setcap, no systemd. Bigger
-download (~40 MB cloudflared).
+**Decision:** ship `relay-engine`, `viewer/`, `cloudflared`, and `caddy` inside
+the app.
+**Consequences:** no pnpm, no CLI, no setcap, no systemd. Bigger download
+(~40 MB cloudflared, ~45 MB caddy).
 
 ### ADR-006, One-button UI
 **Decision:** idle = one Share button; sharing = link + copy + QR + Stop.
 **Consequences:** no settings page; engine defaults (60 fps, 8 Mb/s start).
 
 ### ADR-007, No privileged port 80
-**Decision:** engine port 8137–8147; the link carries host:port. QR for phones.
-**Consequences:** LAN TV URL is `https://<ip>:8137/#token=…`; named tunnel later
-gives a clean hostname.
+**Decision:** the public port is 8137–8147; the link carries host:port. QR for
+phones. In LAN mode Caddy owns that port and the engine uses a private loopback
+port.
+**Consequences:** LAN TV URL is `https://<ip>:8137/<code>`; named tunnel gives a
+clean hostname.
 
 ### ADR-008, MSE fallback before new codecs
 **Decision:** if a TV lacks WebCodecs H.264, add a fragmented-MP4 MSE path in
@@ -184,12 +195,25 @@ from sound.
 engine feature (next candidate after v1).
 **Consequences:** shared movies are silent on the viewing device.
 
+### ADR-019, Caddy for local short links
+**Context:** typing a 64-hex token URL on a TV remote or phone is impractical.
+The engine already requires TLS on the LAN, and the token lives in the URL
+fragment so it never reaches a server.
+**Decision:** bundle Caddy for home-network mode. The engine binds loopback
+behind the proxy; Caddy terminates TLS with the existing certificate, redirects
+`/<random 6-digit code>` to `/#token=<token>`, and reverse-proxies the viewer,
+stream, audio, clipboard, and screenshot routes.
+**Consequences:** the token stays in the fragment and never reaches Caddy logs;
+the short code is the bearer secret on the LAN; one more bundled binary; engine
+flow control runs in proxy mode (ACK-driven), as in internet mode.
+
 ## 6. Accepted compromises (for now)
 
 1. Self-signed cert warning in Home-network mode (tunnel mode removes it).
 2. The link is a bearer capability; anyone with it can watch. `New link`
    revokes old links.
-3. LAN URL includes a port (8137), no privileged port 80.
+3. LAN URL includes a port (8137) and a short numeric code, no privileged
+   port 80. The code is a bearer secret for the same network.
 4. H.264 + WebCodecs only; no MSE fallback yet.
 5. COSMIC attach: no mouse.
 6. Quick tunnel gives a random `trycloudflare.com` URL each run.
@@ -206,6 +230,7 @@ engine feature (next candidate after v1).
 | 3 | UX polish: error mapping, QR, rotation, details | mostly done |
 | 3b | Audio capture, viewer playback, mute controls | done in v1.1.0 |
 | 3c | Preview tab, named tunnel settings | done in v1.3.0 |
+| 3d | Caddy local short links, token hidden behind a numeric path | done |
 | 4 | Virtual desktop mode + browser launch (full mouse control) | later |
 | 5 | MSE fallback in viewer for TV decode | later |
 | 6 | Packaging: `.deb` / `.AppImage` | later |
@@ -216,7 +241,7 @@ engine feature (next candidate after v1).
 - Engine: the patched build from the pinned upstream commit.
 - Viewer: built from the engine checkout by `scripts/sync-resources.mjs`.
 - Runtime libraries: GTK 3 and WebKitGTK 4.1; `openssl` for home network
-  certificates.
+  certificates. `cloudflared` and `caddy` are bundled, not host packages.
 - Toolchain: Bun 1.4 or newer, C++ compiler, and the engine build packages
   listed in the README.
 
@@ -229,9 +254,9 @@ engine feature (next candidate after v1).
 ## 10. Done definition
 
 **Phase 1:** `bun run smoke` starts a LAN session and serves the viewer;
-`bun run start` opens the window; Share produces a working link; another LAN
-device plays video after accepting the cert; Stop frees the port and the link
-dies; no pnpm/CLI/Caddy/sudo required.
+`bun run start` opens the window; Share produces a working short link; another
+LAN device plays video after accepting the cert; Stop frees the port and the
+link dies; no pnpm/CLI/sudo required.
 
 **Phase 2:** same with Internet mode over `https://*.trycloudflare.com` with no
 certificate prompt on a TV browser.

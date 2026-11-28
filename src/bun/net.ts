@@ -1,4 +1,4 @@
-import { createServer } from "node:net";
+import { createServer, type AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 
 export interface LanAddress {
@@ -59,4 +59,15 @@ export async function findFreePort(start = 8137, end = 8147): Promise<number> {
 		if (await portFree(port, "0.0.0.0")) return port;
 	}
 	throw new Error(`No free port between ${start} and ${end}`);
+}
+
+export function freePort(host = "127.0.0.1"): Promise<number> {
+	return new Promise((resolve, reject) => {
+		const server = createServer();
+		server.once("error", reject);
+		server.listen(0, host, () => {
+			const address = server.address() as AddressInfo;
+			server.close(() => resolve(address.port));
+		});
+	});
 }

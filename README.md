@@ -8,7 +8,7 @@ the network, local or remote, easily.
 Press one button, copy the link or scan the QR code, and the screen is live on
 the other device. No accounts, no setup wizard, and no package manager or
 command line knowledge required. The app carries its own streaming engine,
-viewer, and tunnel client.
+viewer, local sharing proxy, and tunnel client.
 
 ## Quick start
 
@@ -28,7 +28,11 @@ Prefer a package manager or the archive installer? See Install below.
 - Works on the home network or over the internet through a Cloudflare tunnel.
   Internet mode gets a valid HTTPS address, so TV browsers connect without
   certificate warnings.
-- Keeps the link stable between sessions. A single button rotates it.
+- Home network mode gives a short numeric address such as
+  `https://192.168.1.20:8137/482913` that opens the full token link for you, so
+  a TV remote or phone keyboard is practical.
+- Keeps the access token stable between sessions. A single button rotates it;
+  the home-network short code is fresh each start.
 - Streams 1080p at up to 60 frames per second with adaptive bitrate.
 - Shares desktop audio with a Sound on and Sound off control in the viewer.
 - Shows one small window with one primary action.
@@ -99,8 +103,8 @@ distributions include it.
 2. Choose a mode:
    - Internet: works on any network, including TVs. Recommended. A new link
      can take up to a minute before other devices resolve it.
-   - Home network: direct connection on the same Wi-Fi. The other device shows
-     a certificate warning once.
+   - Home network: direct connection on the same Wi-Fi. Type the short address
+     shown in the app; the other device shows a certificate warning once.
 3. Press Share my screen.
 4. On the other device, open the copied link or scan the QR code.
 5. Open the Preview tab to check the frame locally.
@@ -118,6 +122,8 @@ Stop sharing with Stop sharing. Closing the app always stops the session.
   planned.
 - Home network mode uses a self signed certificate. Some TV browsers refuse to
   continue past the warning. Internet mode avoids this.
+- The home-network short address is a bearer code. Anyone on the same network
+  who learns it can watch; Stop sharing or New link revokes it.
 - Internet mode uses a new random `trycloudflare.com` address each session by
   default. A named tunnel gives a stable hostname; see Advanced below.
 - A fresh internet link can take up to a minute before DNS resolves on other
@@ -159,6 +165,7 @@ sudo apt install build-essential pkg-config libwebsockets-dev libx264-dev \
   libgtk-3-dev libwebkit2gtk-4.1-dev pulseaudio-utils dpkg-dev
 
 bun run fetch:cloudflared
+bun run fetch:caddy
 bun scripts/bootstrap-engine.sh
 LSS_SCREEN_RELAY=.engine/screen-relay bun run resources
 
@@ -194,6 +201,7 @@ Sharing internals are documented in `docs/ARCHITECTURE.md` for contributors.
   framework.
 - cloudflared (https://github.com/cloudflare/cloudflared): internet mode
   tunnels.
+- Caddy (https://caddyserver.com): local sharing proxy and short links.
 - Bun (https://bun.sh): runtime and tooling.
 - x264 (https://www.videolan.org/developers/x264.html): video encoding.
 - The authors of the ext-image-copy-capture protocol and the COSMIC desktop.

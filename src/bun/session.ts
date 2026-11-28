@@ -1,9 +1,10 @@
 import type { Mode, ShareState, Status } from "@/shared/rpc";
 import { APP_VERSION } from "../shared/version";
+import { CaddyManager, generateShortCode } from "./caddy";
 import { ensureCert } from "./certs";
 import { readConfig, writeConfig } from "./config";
 import { log } from "./log";
-import { findFreePort, pickLanIp } from "./net";
+import { findFreePort, freePort, pickLanIp } from "./net";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { engineBinary, resourcesDir, viewerDir } from "./paths";
@@ -32,12 +33,15 @@ function humanize(message: string): string {
 	if (/Compositor|compositor/.test(message)) return "Screen capture failed: the compositor refused the request.";
 	if (/Capture startup failed|Capture worker/.test(message)) return `Screen capture failed: ${message}`;
 	if (/token/i.test(message)) return "The access token file is invalid. Use “New link” and try again.";
+	if (/Missing bundled binary: .*caddy/.test(message))
+		return "Local sharing needs the bundled proxy, which is missing from this build.";
 	return message;
 }
 
 export class SessionManager {
 	private engine: Bun.Subprocess<"ignore", "pipe", "pipe"> | null = null;
 	private tunnel = new TunnelManager();
+	private caddy = new CaddyManager();
 	private status: Status = "idle";
 	private mode: Mode = readConfig().mode ?? "internet";
 	private link: string | null = null;
@@ -46,7 +50,6 @@ export class SessionManager {
 	private named = readConfig().namedTunnel;
 	private port = 0;
 	private sessionToken = "";
-	private sessionTls = false;
 	private busy = false;
 
 	onChange?: (state: ShareState) => void;
@@ -123,11 +126,8 @@ export class SessionManager {
 	async preview(): Promise<{ data: string | null; error?: string }> {
 		if (this.status !== "sharing" || !this.port || !this.sessionToken) return { data: null };
 		try {
-			const scheme = this.sessionTls ? "https" : "http";
-			const response = await fetch(`${scheme}://127.0.0.1:${this.port}/screenshot.png`, {
+			const response = await fetch(`http://127.0.0.1:${this.port}/screenshot.png`, {
 				headers: { Authorization: `Bearer ${this.sessionToken}` },
-				// Home network sessions use a self-signed certificate.
-				tls: { rejectUnauthorized: false },
 			});
 			if (!response.ok) return { data: null, error: `Screenshot failed (${response.status})` };
 			const bytes = Buffer.from(await response.arrayBuffer());
@@ -158,19 +158,29 @@ export class SessionManager {
 		const { backend, note } = backendFromEnvironment();
 		const token = ensureToken();
 		const named = mode === "internet" ? readConfig().namedTunnel : undefined;
-		let port: number;
+		let publicPort: number;
 		try {
-			port = named?.token ? await findFreePort(8137, 8137) : await findFreePort();
+			publicPort = named?.token ? await findFreePort(8137, 8137) : await findFreePort();
 		} catch {
-			throw new Error("Port 8137 is busy. A named tunnel expects http://127.0.0.1:8137 in Cloudflare.");
+			throw new Error(
+				named?.token
+					? "Port 8137 is busy. A named tunnel expects http://127.0.0.1:8137 in Cloudflare."
+					: "No free port is available for sharing.",
+			);
 		}
-		this.port = port;
+		let enginePort = publicPort;
+		if (mode === "lan") {
+			do {
+				enginePort = await freePort("127.0.0.1");
+			} while (enginePort === publicPort);
+		}
+		this.port = enginePort;
 		this.sessionToken = token;
-		this.sessionTls = mode === "lan";
 		log.add(`starting${mode === "internet" ? " (internet)" : " (home network)"} on ${backend}, ${note}`);
 
 		let base: string;
-		const args = [engineBinary(), "--backend", backend, "--port", String(port), "--token-file", tokenFile(), "--viewer-dir", viewerDir(), ...this.audioFlags()];
+		let lanCerts: { cert: string; key: string } | null = null;
+		const args = [engineBinary(), "--backend", backend, "--port", String(enginePort), "--token-file", tokenFile(), "--viewer-dir", viewerDir(), ...this.audioFlags()];
 
 		if (mode === "internet" && named?.token && named.hostname) {
 			await this.tunnel.startNamed(named.token);
@@ -178,16 +188,16 @@ export class SessionManager {
 			args.push("--bind", "127.0.0.1", "--behind-tls-proxy", "--public-origin", base);
 			log.add(`named tunnel ready: ${base}`);
 		} else if (mode === "internet") {
-			const tunnel = await this.tunnel.start(port);
+			const tunnel = await this.tunnel.start(enginePort);
 			log.add(`tunnel ready: ${tunnel.url}`);
 			args.push("--bind", "127.0.0.1", "--behind-tls-proxy", "--public-origin", tunnel.url);
 			base = tunnel.url;
 		} else {
 			const ip = pickLanIp();
 			if (!ip) throw new Error("No local network address found");
-			const certs = ensureCert(ip);
-			args.push("--bind", "0.0.0.0", "--public-origin", `https://${ip}:${port}`, "--tls-cert", certs.cert, "--tls-key", certs.key);
-			base = `https://${ip}:${port}`;
+			lanCerts = ensureCert(ip);
+			base = `https://${ip}:${publicPort}`;
+			args.push("--bind", "127.0.0.1", "--behind-tls-proxy", "--public-origin", base);
 		}
 
 		const proc = Bun.spawn({
@@ -199,9 +209,24 @@ export class SessionManager {
 		this.engine = proc;
 		this.pumpStderr(proc);
 		await this.waitForReady(proc);
-		this.link = `${base}/#token=${token}`;
-		writeConfig({ mode, port });
-		log.add(`sharing ready on port ${port}`);
+		if (mode === "lan" && lanCerts) {
+			const code = generateShortCode();
+			await this.caddy.start({
+				host: new URL(base).hostname,
+				port: publicPort,
+				upstreamPort: enginePort,
+				cert: lanCerts.cert,
+				key: lanCerts.key,
+				code,
+				tokenLink: `${base}/#token=${token}`,
+			});
+			this.link = `${base}/${code}`;
+			log.add(`short link ready: /${code}`);
+		} else {
+			this.link = `${base}/#token=${token}`;
+		}
+		writeConfig({ mode, port: publicPort });
+		log.add(`sharing ready on port ${publicPort}`);
 		if (mode === "internet") {
 			// A fresh quick-tunnel hostname takes a few seconds to resolve. Check
 			// in the background; never block sharing on it (the viewing device
@@ -307,11 +332,11 @@ export class SessionManager {
 	private async stopChildren(): Promise<void> {
 		const engine = this.engine;
 		this.engine = null;
+		await this.caddy.stop();
 		if (engine) await killProcess(engine);
 		await this.tunnel.stop();
 		this.port = 0;
 		this.sessionToken = "";
-		this.sessionTls = false;
 	}
 
 	/** Synchronous last-resort cleanup for process exit handlers. */
@@ -322,6 +347,7 @@ export class SessionManager {
 			// Already gone.
 		}
 		this.engine = null;
+		this.caddy.forceKill();
 		this.tunnel.forceKill();
 	}
 

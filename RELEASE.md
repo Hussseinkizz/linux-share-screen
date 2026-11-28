@@ -7,6 +7,7 @@ Manual release process. No continuous integration is used.
 - `relay-engine`: patched screen-relay engine with COSMIC capture support.
 - `viewer/`: the web viewer served by the engine.
 - `cloudflared`: tunnel client for internet mode.
+- `caddy`: local proxy for home network short links.
 - the Bun runtime and native WebView wrapper from Electrobun.
 
 End users install the app and press Share. They do not install the
@@ -26,6 +27,7 @@ Home network mode also uses `openssl`.
 ```sh
 bun install
 bun run fetch:cloudflared
+bun run fetch:caddy
 bun scripts/bootstrap-engine.sh
 bun run package
 ```

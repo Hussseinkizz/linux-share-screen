@@ -25,12 +25,22 @@ if (state.status !== "sharing" || !state.link) {
 	process.exit(1);
 }
 
-const base = state.link.split("/#")[0];
+const base = new URL(state.link).origin;
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 if (mode === "internet") {
 	// Cloudflare publishes the quick-tunnel name a few seconds after cloudflared
 	// prints it. Look it up too early and the local resolver caches NXDOMAIN.
 	await Bun.sleep(10000);
+}
+if (mode === "lan") {
+	const redirect = await fetch(state.link, { redirect: "manual" });
+	const location = redirect.headers.get("location") ?? "";
+	const ok = redirect.status === 302 && location.includes("#token=");
+	console.log(`short link HTTP ${redirect.status}${ok ? ", redirects to the token link" : ` (${location || "no location"})`}`);
+	if (!ok) {
+		console.error("short link did not redirect to the token link");
+		process.exit(1);
+	}
 }
 let ok = false;
 for (let attempt = 0; attempt < 30 && !ok; attempt++) {

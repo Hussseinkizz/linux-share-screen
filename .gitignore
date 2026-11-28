@@ -5,6 +5,7 @@ artifacts
 .engine
 resources/relay-engine
 resources/cloudflared
+resources/caddy
 resources/viewer
 resources/parec
 resources/pactl

@@ -37,19 +37,21 @@ are in the README.
 ## Use
 
 1. Open **Screen Share**.
-2. Choose **Internet** (works on TVs, valid certificate) or **Home network**.
+2. Choose **Internet** (works on TVs, valid certificate) or **Home network**
+   (a short numeric address on your Wi-Fi).
 3. Press **Share my screen**, then open the copied link or scan the QR.
 
 ## Notes
 
+- Home network gives a short numeric link and hides the long token behind it.
 - Desktop audio with a Sound on and Sound off button in the viewer.
 - Preview tab with a still frame of the shared screen.
 - Optional named Cloudflare tunnel for a stable hostname.
 - Microphone capture is not available yet.
 - COSMIC: typing works, mouse control does not (platform protocol gap).
 - Viewing devices need WebCodecs H.264; some TV browsers do not have it.
-- Home-network mode shows a self-signed certificate warning; Internet mode
-  gives a fresh `*.trycloudflare.com` URL each session.
+- Home-network mode shows a self-signed certificate warning and a fresh short
+  code each session; Internet mode gives a fresh `*.trycloudflare.com` URL.
 - Linux x86_64.
 
 ## Checksums

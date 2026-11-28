@@ -43,6 +43,10 @@ if (!existsSync(join(resources, "relay-engine"))) {
 	console.error("Installed app layout was not what this script expects:", installed);
 	process.exit(1);
 }
+if (!existsSync(join(resources, "caddy"))) {
+	console.error("caddy is missing from the bundled resources. Run `bun run fetch:caddy`.");
+	process.exit(1);
+}
 
 const pkg = join(tmp, "pkg");
 const libDir = join(pkg, "usr", "lib", "screen-share");

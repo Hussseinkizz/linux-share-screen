@@ -9,7 +9,8 @@ Electrobun app (Bun main process + React webview)
   resources/relay-engine      patched screen-relay engine (x11 + wayland)
   resources/viewer/           viewer built from the screen-relay checkout
   resources/cloudflared       tunnel client for internet mode
-  src/bun/                    session, tunnel, token, certificates, RPC
+  resources/caddy             local proxy for home network mode
+  src/bun/                    session, tunnel, caddy, token, certificates, RPC
   src/mainview/               single window UI
 ```
 
@@ -34,12 +35,19 @@ Startup contract:
 
 Home network:
 
-- engine binds `0.0.0.0` on a free port in the 8137 to 8147 range;
+- Caddy binds `0.0.0.0` on a free port in the 8137 to 8147 range;
 - certificate generated per LAN address with the address in the subject
   alternative name;
-- `--public-origin https://<lan-ip>:<port>` so the engine accepts the page
-  origin;
-- link: `https://<lan-ip>:<port>/#token=<token>`.
+- Caddy terminates TLS with that certificate, redirects its random six-digit
+  path to `/#token=<token>`, and reverse-proxies the rest;
+- engine binds `127.0.0.1` on a private port with
+  `--behind-tls-proxy --public-origin https://<lan-ip>:<caddy-port>` so it
+  accepts the page origin and WebSocket;
+- link: `https://<lan-ip>:<caddy-port>/<code>`.
+
+The engine never sees the certificate in this mode; Caddy owns the public
+listener. Because the engine's upstream is loopback, `--behind-tls-proxy` also
+switches flow control to the viewer-ACK path used in internet mode.
 
 Internet:
 
@@ -61,6 +69,15 @@ viewer schedules chunks through an AudioContext and has a Sound on and Sound
 off button that mutes through a gain node and remembers the choice per
 device.
 
+## Viewer buffering
+
+The viewer times each frame against the minimum recent arrival offset and
+holds a high percentile of the recent arrival jitter, capped at 150 ms, with a
+100 ms hold seeded at connect and after a clock jump. The engine subtracts up
+to 100 ms of the viewer-reported wait when it computes queueing delay, so the
+extra headroom stays below its congestion threshold. This trades up to about
+150 ms of display latency for fewer catch-up drops on Wi-Fi.
+
 ## Preview
 
 The Preview tab asks the Bun process for a still frame once per second. Bun
@@ -80,12 +97,13 @@ because the Cloudflare ingress must point at a known local port.
 
 - `~/.local/share/linux-screen-share/token` (0600, stable across sessions)
 - `~/.local/share/linux-screen-share/certs/`
+- `<state>/caddy/Caddyfile` (regenerated for each LAN session)
 - `~/.local/share/linux-screen-share/app.log` (capped at about 1 MB)
 - `~/.config/linux-screen-share/config.json` (last mode and port)
 
 ## Lifecycle
 
-Stop sharing sends SIGTERM to the engine and tunnel, waits three seconds, then
-sends SIGKILL. App quit runs the same shutdown and a synchronous exit handler
-kills both children as a last resort. No capture, encoding, or network traffic
+Stop sharing sends SIGTERM to Caddy, the engine, and the tunnel, waits three
+seconds, then sends SIGKILL. App quit runs the same shutdown and a synchronous
+exit handler kills the children as a last resort. No capture, encoding, or network traffic
 remains when the session is stopped.

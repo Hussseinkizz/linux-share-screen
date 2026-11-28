@@ -27,6 +27,10 @@ Changes in `engine/patch/` (copied over the pinned checkout by
 - `src/engine/backends/linux/wayland/input.cpp`, virtual pointer is
   optional; pointer jobs no-op with a stderr notice when the compositor
   offers no virtual-pointer protocol.
+- `src/protocol/index.ts`, allows the viewer's `/audio` socket target.
+- `viewer/main.ts`, desktop audio playback with a mute control, and a larger
+  adaptive jitter buffer (100 ms startup hold, 150 ms cap) for smoother
+  playback over jittery Wi-Fi.
 
 Rebuild:
 
@@ -36,7 +40,7 @@ bun scripts/bootstrap-engine.sh      # clones pinned upstream + applies patch
 bun run resources                     # builds viewer + copies relay-engine
 ```
 
-Not patched: the X11 backend, encoder, wire protocol, viewer. The viewer is
-built unmodified from the same checkout.
+Not patched: the X11 backend, encoder, and capture wire protocol. The viewer
+is built from the same checkout with the changes above.
 
 Licenses: screen-relay is Apache-2.0, see `THIRD-PARTY.md`.

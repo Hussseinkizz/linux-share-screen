@@ -56,3 +56,7 @@ export function engineBinary(): string {
 export function cloudflaredBinary(): string {
 	return ensureExecutable(join(resourcesDir(), "cloudflared"));
 }
+
+export function caddyBinary(): string {
+	return ensureExecutable(join(resourcesDir(), "caddy"));
+}
