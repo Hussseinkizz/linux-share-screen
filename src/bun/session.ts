@@ -137,6 +137,11 @@ export class SessionManager {
 		}
 	}
 
+	private bitrateFlags(mode: Mode): string[] {
+		if (mode !== "lan") return [];
+		return ["--bitrate-min", "6000000", "--bitrate-start", "24000000"];
+	}
+
 	private audioFlags(): string[] {
 		if (!this.audio) return [];
 		const parec = join(resourcesDir(), "parec");
@@ -180,7 +185,7 @@ export class SessionManager {
 
 		let base: string;
 		let lanCerts: { cert: string; key: string } | null = null;
-		const args = [engineBinary(), "--backend", backend, "--port", String(enginePort), "--token-file", tokenFile(), "--viewer-dir", viewerDir(), ...this.audioFlags()];
+		const args = [engineBinary(), "--backend", backend, "--port", String(enginePort), "--token-file", tokenFile(), "--viewer-dir", viewerDir(), ...this.bitrateFlags(mode), ...this.audioFlags()];
 
 		if (mode === "internet" && named?.token && named.hostname) {
 			await this.tunnel.startNamed(named.token);
