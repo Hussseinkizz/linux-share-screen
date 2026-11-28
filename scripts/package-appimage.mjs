@@ -93,12 +93,26 @@ if (!existsSync(tool)) {
 }
 chmodSync(tool, 0o755);
 
+// appimagetool's built-in runtime downloader does not follow GitHub's 302 redirect.
+const runtime = join(tools, "runtime-x86_64");
+if (!existsSync(runtime)) {
+	await mkdir(tools, { recursive: true });
+	console.log("downloading AppImage runtime…");
+	const response = await fetch(
+		"https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64",
+		{ redirect: "follow" },
+	);
+	if (!response.ok) throw new Error(`AppImage runtime download failed: HTTP ${response.status}`);
+	await writeFile(runtime, new Uint8Array(await response.arrayBuffer()));
+}
+chmodSync(runtime, 0o755);
+
 const env = { ...process.env, ARCH: "x86_64", VERSION: version, APPIMAGE_EXTRACT_AND_RUN: "1" };
 try {
-	run(tool, [appdir, out], { env });
+	run(tool, ["--runtime-file", runtime, appdir, out], { env });
 } catch {
 	console.log("retrying appimagetool with --no-appstream…");
-	run(tool, ["--no-appstream", appdir, out], { env });
+	run(tool, ["--no-appstream", "--runtime-file", runtime, appdir, out], { env });
 }
 
 await rm(tmp, { recursive: true, force: true });
