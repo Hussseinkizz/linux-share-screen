@@ -4,7 +4,7 @@
 # Downloads the latest AppImage release, verifies its checksum, installs it for
 # the current user, and adds a desktop entry. No administrator rights needed.
 #
-#   curl -fsSL https://raw.githubusercontent.com/Husseinkizz/linux-share-screen/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Hussseinkizz/linux-share-screen/main/install.sh | sh
 #
 # Options:
 #   LSS_VERSION=1.2.0      install a specific release instead of the latest
@@ -12,7 +12,7 @@
 #   ./install.sh --uninstall
 set -eu
 
-REPO="Husseinkizz/linux-share-screen"
+REPO="Hussseinkizz/linux-share-screen"
 VERSION="${LSS_VERSION:-latest}"
 BIN_DIR="${LSS_BIN_DIR:-$HOME/.local/bin}"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/linux-screen-share"

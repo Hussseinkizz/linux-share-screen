@@ -13,7 +13,7 @@ viewer, local sharing proxy, and tunnel client.
 ## Quick start
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Husseinkizz/linux-share-screen/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Hussseinkizz/linux-share-screen/main/install.sh | sh
 ```
 
 The script downloads the latest AppImage, verifies its SHA-256 checksum,
