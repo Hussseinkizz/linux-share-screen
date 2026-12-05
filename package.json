@@ -14,7 +14,7 @@
 		"fetch:cloudflared": "bun scripts/fetch-cloudflared.mjs",
 		"fetch:caddy": "bun scripts/fetch-caddy.mjs",
 		"smoke": "bun scripts/smoke-session.ts",
-		"package": "bun run resources && vite build && electrobun build --env=stable && bun scripts/package-appimage.mjs && bun scripts/package-deb.mjs",
+		"package": "bun run resources && vite build && electrobun build --env=stable && bun scripts/patch-setup.mjs && bun scripts/package-appimage.mjs && bun scripts/package-deb.mjs",
 		"appimage": "bun scripts/package-appimage.mjs",
 		"release": "bash scripts/release.sh",
 		"deb": "bun scripts/package-deb.mjs"

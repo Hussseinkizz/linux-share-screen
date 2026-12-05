@@ -40,7 +40,12 @@ function patchWindowClass(bundleDir) {
 	const needle = Buffer.from("ElectrobunKitchenSink-dev\0");
 	const data = readFileSync(wrapper);
 	const first = data.indexOf(needle);
-	if (first < 0 || data.lastIndexOf(needle) !== first) {
+	if (first < 0) {
+		// patch-setup.mjs may have fixed the installer payload already.
+		if (data.includes(Buffer.from("screen-share\0"))) return;
+		throw new Error("libNativeWrapper.so did not contain the default window class");
+	}
+	if (data.lastIndexOf(needle) !== first) {
 		throw new Error("libNativeWrapper.so did not contain exactly one default window class");
 	}
 	const replacement = Buffer.from("screen-share\0");
