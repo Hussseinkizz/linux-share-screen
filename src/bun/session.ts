@@ -7,7 +7,7 @@ import { log } from "./log";
 import { findFreePort, freePort, pickLanIp } from "./net";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { engineBinary, resourcesDir, viewerDir } from "./paths";
+import { engineBinary, engineLibsDir, resourcesDir, viewerDir } from "./paths";
 import { killProcess } from "./process";
 import { ensureToken, rotateToken as rotateStoredToken, tokenFile } from "./token";
 import { TunnelManager } from "./tunnel";
@@ -205,11 +205,16 @@ export class SessionManager {
 			args.push("--bind", "127.0.0.1", "--behind-tls-proxy", "--public-origin", base);
 		}
 
+		const env = { ...process.env };
+		const libsDir = engineLibsDir();
+		if (existsSync(libsDir)) {
+			env.LD_LIBRARY_PATH = process.env.LD_LIBRARY_PATH ? `${libsDir}:${process.env.LD_LIBRARY_PATH}` : libsDir;
+		}
 		const proc = Bun.spawn({
 			cmd: args,
 			stdout: "pipe",
 			stderr: "pipe",
-			env: process.env,
+			env,
 		});
 		this.engine = proc;
 		this.pumpStderr(proc);

@@ -53,6 +53,11 @@ export function engineBinary(): string {
 	return ensureExecutable(join(resourcesDir(), "relay-engine"));
 }
 
+/** Directory of shared libraries bundled next to relay-engine; may not exist. */
+export function engineLibsDir(): string {
+	return join(resourcesDir(), "lib");
+}
+
 export function cloudflaredBinary(): string {
 	return ensureExecutable(join(resourcesDir(), "cloudflared"));
 }

@@ -97,6 +97,10 @@ sudo zypper install libwebkit2gtk-4_1-0 gtk3
 Home network mode also uses `openssl` to create a local certificate. Mainstream
 distributions include it.
 
+The sharing engine ships with its own copies of libwebsockets, x264, and
+OpenSSL, so no system packages are needed for it. If an old release reports
+`libwebsockets.so.19: cannot open shared object file`, update the app.
+
 ## Use
 
 1. Open Screen Share.

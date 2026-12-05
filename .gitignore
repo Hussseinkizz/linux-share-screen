@@ -9,6 +9,7 @@ resources/caddy
 resources/viewer
 resources/parec
 resources/pactl
+resources/lib
 *.log
 .tools
 .package-tmp
