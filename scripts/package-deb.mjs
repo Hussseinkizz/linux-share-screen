@@ -9,7 +9,7 @@
  * Output: artifacts/screen-share_<version>_amd64.deb
  */
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, readdirSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
@@ -57,13 +57,34 @@ const metainfo = join(pkg, "usr", "share", "metainfo");
 const docDir = join(pkg, "usr", "share", "doc", "screen-share");
 const debian = join(pkg, "DEBIAN");
 
+/**
+ * The electrobun GTK wrapper hardcodes its X11 window class and Wayland
+ * app_id to the demo default ("ElectrobunKitchenSink-dev"), which no desktop
+ * file can match, so the dock shows the raw name and a generic icon. Rewrite
+ * it in place (same length, NUL-padded) to the class our StartupWMClass uses.
+ */
+function patchWindowClass(bundleDir) {
+	const wrapper = join(bundleDir, "bin", "libNativeWrapper.so");
+	const needle = Buffer.from("ElectrobunKitchenSink-dev\0");
+	const data = readFileSync(wrapper);
+	const first = data.indexOf(needle);
+	if (first < 0 || data.lastIndexOf(needle) !== first) {
+		throw new Error("libNativeWrapper.so did not contain exactly one default window class");
+	}
+	const replacement = Buffer.from("screen-share\0");
+	replacement.copy(data, first);
+	data.fill(0, first + replacement.length, first + needle.length);
+	writeFileSync(wrapper, data);
+}
+
 for (const dir of [libDir, binDir, applications, iconDir, metainfo, docDir, debian]) {
 	await mkdir(dir, { recursive: true });
 }
 
 await cp(installed, libDir, { recursive: true });
-// Wayland derives the window app_id from the executable name; "screen-share"
-// lets the desktop match StartupWMClass and show the real icon while running.
+patchWindowClass(libDir);
+// Name the entry binary after the app so window lists and launchers see
+// "screen-share", matching the patched wrapper class and the desktop file.
 await rename(join(libDir, "bin", "launcher"), join(libDir, "bin", "screen-share"));
 await cp(join(root, "assets", "icon.png"), join(iconDir, "screen-share.png"));
 await cp(join(root, "assets", "dev.linuxscreenshare.app.appdata.xml"), join(metainfo, "dev.linuxscreenshare.app.appdata.xml"));

@@ -8,7 +8,7 @@
  * Output: artifacts/Linux-Screen-Share-x86_64.AppImage
  */
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, readFileSync, readdirSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { cp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
@@ -27,6 +27,26 @@ const setup = readdirSync(artifacts).find((name) => name.endsWith("-Setup.tar.gz
 if (!setup) {
 	console.error("No *-Setup.tar.gz in artifacts/. Run `bun run package` build steps first.");
 	process.exit(1);
+}
+
+/**
+ * The electrobun GTK wrapper hardcodes its X11 window class and Wayland
+ * app_id to the demo default ("ElectrobunKitchenSink-dev"), which no desktop
+ * file can match, so the dock shows the raw name and a generic icon. Rewrite
+ * it in place (same length, NUL-padded) to the class our StartupWMClass uses.
+ */
+function patchWindowClass(bundleDir) {
+	const wrapper = join(bundleDir, "bin", "libNativeWrapper.so");
+	const needle = Buffer.from("ElectrobunKitchenSink-dev\0");
+	const data = readFileSync(wrapper);
+	const first = data.indexOf(needle);
+	if (first < 0 || data.lastIndexOf(needle) !== first) {
+		throw new Error("libNativeWrapper.so did not contain exactly one default window class");
+	}
+	const replacement = Buffer.from("screen-share\0");
+	replacement.copy(data, first);
+	data.fill(0, first + replacement.length, first + needle.length);
+	writeFileSync(wrapper, data);
 }
 
 await rm(tmp, { recursive: true, force: true });
@@ -51,9 +71,10 @@ if (!existsSync(join(installed, "Resources", "app", "resources", "caddy"))) {
 const appdir = join(tmp, "AppDir");
 await mkdir(join(appdir, "usr", "lib"), { recursive: true });
 await cp(installed, join(appdir, "usr", "lib", "screen-share"), { recursive: true });
+patchWindowClass(join(appdir, "usr", "lib", "screen-share"));
 
-// Wayland derives the window app_id from the executable name; "screen-share"
-// lets the desktop match StartupWMClass and show the real icon while running.
+// Name the entry binary after the app so window lists and launchers see
+// "screen-share", matching the patched wrapper class and the desktop file.
 await rename(
 	join(appdir, "usr", "lib", "screen-share", "bin", "launcher"),
 	join(appdir, "usr", "lib", "screen-share", "bin", "screen-share"),
