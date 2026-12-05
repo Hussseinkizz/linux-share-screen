@@ -4,7 +4,7 @@ export default {
 	app: {
 		name: "Screen Share",
 		identifier: "dev.linuxscreenshare.app",
-		version: "1.4.2",
+		version: "1.5.0",
 	},
 	build: {
 		copy: {
