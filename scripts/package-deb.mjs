@@ -10,7 +10,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, readdirSync, readFileSync } from "node:fs";
-import { cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
@@ -62,12 +62,15 @@ for (const dir of [libDir, binDir, applications, iconDir, metainfo, docDir, debi
 }
 
 await cp(installed, libDir, { recursive: true });
+// Wayland derives the window app_id from the executable name; "screen-share"
+// lets the desktop match StartupWMClass and show the real icon while running.
+await rename(join(libDir, "bin", "launcher"), join(libDir, "bin", "screen-share"));
 await cp(join(root, "assets", "icon.png"), join(iconDir, "screen-share.png"));
 await cp(join(root, "assets", "dev.linuxscreenshare.app.appdata.xml"), join(metainfo, "dev.linuxscreenshare.app.appdata.xml"));
 await cp(join(root, "LICENSE"), join(docDir, "copyright"));
 
 const wrapper = join(binDir, "screen-share");
-await writeFile(wrapper, '#!/bin/sh\nexec /usr/lib/screen-share/bin/launcher "$@"\n');
+await writeFile(wrapper, '#!/bin/sh\nexec /usr/lib/screen-share/bin/screen-share "$@"\n');
 chmodSync(wrapper, 0o755);
 
 await writeFile(
@@ -79,6 +82,7 @@ await writeFile(
 		"Comment=Share this Linux screen to any TV or browser",
 		"Exec=screen-share",
 		"Icon=screen-share",
+		"StartupWMClass=screen-share",
 		"Categories=Network;RemoteAccess;",
 		"Terminal=false",
 		"",

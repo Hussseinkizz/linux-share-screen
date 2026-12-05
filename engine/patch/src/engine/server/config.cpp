@@ -297,6 +297,7 @@ bool parseConfig(int argc, char** argv, Config& config) {
                    "  [--backend NAME] [--output NAME] [--check]\n"
                    "  [--fps N] [--bitrate-min BPS] [--bitrate-start BPS] [--bitrate-max BPS]\n"
                    "  [--audio --audio-tool FILE --audio-device NAME]\n"
+                 "  [--share-code NNNN: serve /share, hand the token to that code]\n"
                    "  [--token-file FILE [--public-origin https://HOST[:PORT]]\n"
                    "    [--allow-origin ORIGIN[,...]]]\n"
                    "  [--tls-cert FILE --tls-key FILE | --behind-tls-proxy]\n"
@@ -356,6 +357,11 @@ bool parseConfig(int argc, char** argv, Config& config) {
         throw std::runtime_error("Token must contain 64 lowercase hexadecimal characters");
     } else if (option == "--audio-tool") config.audio_tool = value;
     else if (option == "--audio-device") config.audio_device = value;
+    else if (option == "--share-code") {
+      if (value.size() != 4 || value.find_first_not_of("0123456789") != std::string::npos)
+        throw std::runtime_error("Share code must be exactly four digits");
+      config.share_code = value;
+    }
     else if (option == "--tls-cert") config.cert = value;
     else if (option == "--tls-key") config.key = value;
     else throw std::runtime_error("Unknown option: " + option);
@@ -374,7 +380,7 @@ bool parseConfig(int argc, char** argv, Config& config) {
   if (config.audio && (config.audio_tool.empty() || config.audio_device.empty()))
     throw std::runtime_error("--audio needs --audio-tool and --audio-device");
   if (config.insecure_local) std::cerr << "WARNING: unauthenticated development listener; isolate it and publish to host loopback only\n";
-  if (!config.check) for (const char* name : {"index.html", "viewer.js"})
+  if (!config.check) for (const char* name : {"index.html", "viewer.js", "share.html"})
     if (!std::filesystem::is_regular_file(std::filesystem::path(config.viewer)/name)) throw std::runtime_error("Viewer assets missing; use --viewer-dir");
   return true;
 }

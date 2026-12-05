@@ -9,7 +9,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, readFileSync, readdirSync } from "node:fs";
-import { cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
@@ -52,10 +52,17 @@ const appdir = join(tmp, "AppDir");
 await mkdir(join(appdir, "usr", "lib"), { recursive: true });
 await cp(installed, join(appdir, "usr", "lib", "screen-share"), { recursive: true });
 
+// Wayland derives the window app_id from the executable name; "screen-share"
+// lets the desktop match StartupWMClass and show the real icon while running.
+await rename(
+	join(appdir, "usr", "lib", "screen-share", "bin", "launcher"),
+	join(appdir, "usr", "lib", "screen-share", "bin", "screen-share"),
+);
+
 const appRun = join(appdir, "AppRun");
 await writeFile(
 	appRun,
-	'#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/lib/screen-share/bin/launcher" "$@"\n',
+	'#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/lib/screen-share/bin/screen-share" "$@"\n',
 );
 chmodSync(appRun, 0o755);
 
@@ -64,7 +71,7 @@ await mkdir(join(appdir, "usr", "share", "metainfo"), { recursive: true });
 await cp(join(root, "assets", "dev.linuxscreenshare.app.appdata.xml"),
   join(appdir, "usr", "share", "metainfo", "dev.linuxscreenshare.app.appdata.xml"));
 await mkdir(join(appdir, "usr", "share", "applications"), { recursive: true });
-await writeFile(join(appdir, "usr", "share", "applications", "dev.linuxscreenshare.app.desktop"), "[Desktop Entry]\nType=Application\nName=Linux Screen Share\nExec=AppRun\nIcon=linux-screen-share\nCategories=Network;RemoteAccess;\nTerminal=false\n");
+await writeFile(join(appdir, "usr", "share", "applications", "dev.linuxscreenshare.app.desktop"), "[Desktop Entry]\nType=Application\nName=Linux Screen Share\nExec=AppRun\nIcon=linux-screen-share\nStartupWMClass=screen-share\nCategories=Network;RemoteAccess;\nTerminal=false\n");
 await writeFile(
 	join(appdir, "dev.linuxscreenshare.app.desktop"),
 	[
@@ -74,6 +81,7 @@ await writeFile(
 		"Comment=Share this Linux screen to any TV or browser",
 		"Exec=AppRun",
 		"Icon=linux-screen-share",
+		"StartupWMClass=screen-share",
 		"Categories=Network;RemoteAccess;",
 		"Terminal=false",
 		"",

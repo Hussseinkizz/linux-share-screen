@@ -71,6 +71,7 @@ await copyFile(join(relayRoot, "viewer", "index.html"), join(viewerOut, "index.h
 await copyFile(engineSource, join(resources, "relay-engine"));
 await chmod(join(resources, "relay-engine"), 0o755);
 await bundleEngineLibs(join(resources, "relay-engine"));
+await copyFile(join(appRoot, "src", "share", "share.html"), join(viewerOut, "share.html"));
 
 const { size } = await stat(join(resources, "relay-engine"));
 for (const name of ["parec", "pactl"]) {

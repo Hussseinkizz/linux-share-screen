@@ -183,6 +183,94 @@ h1 { font-size: 17px; font-weight: 650; margin: 0; letter-spacing: 0.2px; }
 
 .caption { color: var(--muted); font-size: 12.5px; }
 
+/* "!" badges with CSS-only tooltips (hover + keyboard focus). */
+.tip-wrap { position: relative; display: inline-flex; }
+
+.tip {
+	display: inline-grid;
+	place-items: center;
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	border: 1px solid var(--border);
+	border-radius: 50%;
+	background: var(--panel);
+	color: var(--muted);
+	font: 650 10.5px/1 system-ui, sans-serif;
+	cursor: help;
+	vertical-align: -3px;
+}
+
+.tip:hover { color: var(--text); border-color: var(--muted); }
+
+.tip-bubble {
+	position: absolute;
+	bottom: calc(100% + 8px);
+	left: 50%;
+	transform: translateX(-50%) translateY(3px);
+	width: max-content;
+	max-width: 230px;
+	padding: 8px 10px;
+	border: 1px solid var(--border);
+	border-radius: 9px;
+	background: var(--panel);
+	color: var(--text);
+	box-shadow: 0 6px 20px rgb(0 0 0 / 0.22);
+	font-size: 12px;
+	font-weight: 450;
+	line-height: 1.45;
+	text-align: left;
+	white-space: normal;
+	opacity: 0;
+	visibility: hidden;
+	transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+	pointer-events: none;
+	z-index: 30;
+}
+
+.tip-wrap:hover .tip-bubble,
+.tip:focus-visible + .tip-bubble,
+.tip-wrap:focus-within .tip-bubble {
+	opacity: 1;
+	visibility: visible;
+	transform: translateX(-50%) translateY(0);
+}
+
+/* The share code hero: the one thing a TV operator must read. */
+.connect-panel { gap: 14px; }
+
+.code-hero {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	padding: 16px 10px 14px;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--accent) 5%, var(--bg));
+}
+
+.code-label { margin: 0; color: var(--muted); font-size: 12.5px; text-align: center; }
+
+.code-label .addr { color: var(--text); font: 600 12.5px var(--mono); }
+
+.code-digits { display: flex; gap: 10px; }
+
+.code-digits span {
+	display: grid;
+	place-items: center;
+	width: 46px;
+	height: 60px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--panel);
+	color: var(--text);
+	font: 600 30px/1 var(--mono);
+	letter-spacing: 0;
+}
+
+.footer-start { display: inline-flex; align-items: center; gap: 8px; }
+
 .qr { display: flex; justify-content: center; padding: 6px 0 2px; }
 .qr img { width: 190px; height: 190px; border-radius: 8px; background: #fff; padding: 8px; }
 

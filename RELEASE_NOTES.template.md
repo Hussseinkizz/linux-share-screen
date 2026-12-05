@@ -38,20 +38,24 @@ are in the README.
 
 1. Open **Screen Share**.
 2. Choose **Internet** (works on TVs, valid certificate) or **Home network**
-   (a short numeric address on your Wi-Fi).
-3. Press **Share my screen**, then open the copied link or scan the QR.
+   (direct over your Wi-Fi).
+3. Press **Share my screen**.
+4. On the TV or phone, open the address shown in the app (`/share`), then type
+   the 4-digit code. Or just scan the QR — the code is filled in for you.
 
 ## Notes
 
-- Home network gives a short numeric link and hides the long token behind it.
+- No tokens in links anymore: every mode shows a fresh 4-digit code, entered
+  on the `/share` page. Wrong codes are rate limited.
 - Desktop audio with a Sound on and Sound off button in the viewer.
 - Preview tab with a still frame of the shared screen.
 - Optional named Cloudflare tunnel for a stable hostname.
 - Microphone capture is not available yet.
 - COSMIC: typing works, mouse control does not (platform protocol gap).
 - Viewing devices need WebCodecs H.264; some TV browsers do not have it.
-- Home-network mode shows a self-signed certificate warning and a fresh short
-  code each session; Internet mode gives a fresh `*.trycloudflare.com` URL.
+- Home-network mode shows a self-signed certificate warning and a fresh code
+  each session; Internet mode gives a fresh `*.trycloudflare.com` URL.
+- The running app now matches its desktop icon (screen-share window class).
 - Linux x86_64.
 
 ## Checksums

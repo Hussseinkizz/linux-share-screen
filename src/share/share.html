@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c0c0c">
+<title>Linux Screen Share — Connect</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  display:flex;align-items:center;justify-content:center;padding:24px;
+  min-height:100dvh;background:radial-gradient(120% 120% at 50% 0%,#101114 0%,#000 70%);
+  font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#ededed;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation;
+}
+.card{
+  width:min(92vw,430px);padding:34px 30px 28px;border-radius:22px;text-align:center;
+  background:rgba(12,12,12,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 48px rgba(0,0,0,.55);
+}
+.head{display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:6px}
+.dot{width:9px;height:9px;border-radius:50%;background:#f5a623;transition:background .2s}
+.dot.live{background:#3fb950;box-shadow:0 0 10px rgb(63 185 80 / .6)}
+.dot.error{background:#f85149}
+h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.2px}
+.sub{margin:10px 0 26px;color:#a1a1a1;font-size:13.5px}
+.boxes{display:flex;justify-content:center;gap:12px;margin-bottom:22px}
+.boxes input{
+  width:64px;height:84px;padding:0;border:1px solid rgba(255,255,255,.16);border-radius:14px;
+  background:rgba(255,255,255,.05);color:#ededed;text-align:center;caret-color:#3fb950;
+  font:600 38px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+.boxes input:focus{outline:2px solid #3b82f6;outline-offset:2px}
+.boxes.shake{animation:shake .38s}
+@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+button.connect{
+  width:100%;height:52px;border:0;border-radius:12px;cursor:pointer;
+  background:#3fb950;color:#04120a;font:inherit;font-size:15.5px;font-weight:650;
+}
+button.connect:disabled{opacity:.55;cursor:default}
+.hint{margin:16px 0 0;color:#a1a1a1;font-size:12.5px;min-height:18px}
+.hint.error{color:#f85149}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="head"><span id="dot" class="dot"></span><h1>Linux Screen Share</h1></div>
+  <p class="sub">Enter the 4-digit code shown on the sharing screen.</p>
+  <div class="boxes" id="boxes">
+    <input class="code-box" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Code digit 1">
+    <input class="code-box" type="text" inputmode="numeric" maxlength="1" aria-label="Code digit 2">
+    <input class="code-box" type="text" inputmode="numeric" maxlength="1" aria-label="Code digit 3">
+    <input class="code-box" type="text" inputmode="numeric" maxlength="1" aria-label="Code digit 4">
+  </div>
+  <button class="connect" id="connect" type="button">Connect</button>
+  <p class="hint" id="hint" role="status" aria-live="polite"></p>
+</main>
+<script>
+(function(){
+  "use strict";
+  var boxes = Array.prototype.slice.call(document.querySelectorAll(".code-box"));
+  var connect = document.getElementById("connect");
+  var hint = document.getElementById("hint");
+  var dot = document.getElementById("dot");
+  var busy = false;
+
+  function code(){ return boxes.map(function(box){ return box.value; }).join(""); }
+
+  function say(message, isError){
+    hint.textContent = message || "";
+    hint.classList.toggle("error", Boolean(isError));
+    dot.className = "dot" + (isError ? " error" : "");
+  }
+
+  function fill(value){
+    var digits = String(value).replace(/\D/g, "").slice(0, 4).split("");
+    boxes.forEach(function(box, index){ box.value = digits[index] || ""; });
+    boxes[Math.min(digits.length, 3)].focus();
+  }
+
+  function resolve(code){
+    if (busy) return;
+    busy = true;
+    connect.disabled = true;
+    say("Checking code…", false);
+    fetch("/share/resolve?code=" + encodeURIComponent(code), { cache: "no-store" })
+      .then(function(response){
+        if (response.status === 403) throw { retry: true, message: "That code doesn't match. Check the number on the sharing screen." };
+        if (response.status === 429) throw { retry: true, message: "Too many attempts. Wait a minute and try again." };
+        if (response.status === 404) throw { message: "No share code is active right now." };
+        if (!response.ok) throw { retry: true, message: "The host refused the request (" + response.status + ")." };
+        return response.json();
+      })
+      .then(function(body){
+        if (!body || !/^[0-9a-f]{64}$/.test(body.token)) throw { message: "The host sent an unexpected reply." };
+        say("Connected — opening the viewer…", false);
+        dot.className = "dot live";
+        location.replace("/#token=" + body.token);
+      })
+      .catch(function(error){
+        busy = false;
+        connect.disabled = false;
+        if (error instanceof TypeError) { say("Can't reach this host. Is the screen still being shared?", true); return; }
+        say(error && error.message ? error.message : "Something went wrong.", true);
+        if (error && error.retry) {
+          var view = document.getElementById("boxes");
+          view.classList.remove("shake");
+          void view.offsetWidth;
+          view.classList.add("shake");
+        }
+      });
+  }
+
+  function submit(){
+    if (code().length === 4) resolve(code());
+  }
+
+  boxes.forEach(function(box, index){
+    box.addEventListener("input", function(){
+      box.value = box.value.replace(/\D/g, "").slice(-1);
+      if (box.value && index < 3) boxes[index + 1].focus();
+      if (code().length === 4) submit();
+    });
+    box.addEventListener("keydown", function(event){
+      if (event.key === "Backspace" && !box.value && index > 0) {
+        boxes[index - 1].focus();
+        boxes[index - 1].value = "";
+        event.preventDefault();
+      }
+    });
+    box.addEventListener("paste", function(event){
+      event.preventDefault();
+      fill((event.clipboardData || window.clipboardData).getData("text"));
+      submit();
+    });
+    box.addEventListener("focus", function(){ box.select(); });
+  });
+
+  connect.addEventListener("click", submit);
+
+  // A scanned QR code carries the code in the hash; connect without typing.
+  var prefill = new URLSearchParams(location.hash.replace(/^#/, "")).get("code");
+  if (prefill) {
+    fill(prefill);
+    history.replaceState(null, "", location.pathname);
+    submit();
+  } else {
+    boxes[0].focus();
+  }
+})();
+</script>
+</body>
+</html>

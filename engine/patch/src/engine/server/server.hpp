@@ -18,6 +18,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -87,6 +88,8 @@ struct Server {
   };
   Config config;
   Grants grants;
+  /// Recent /share/resolve attempts per peer address; bounds code guessing to 8 per minute.
+  std::unordered_map<std::string, std::deque<std::chrono::steady_clock::time_point>> resolve_attempts;
   lws_context* context = nullptr;
   std::array<std::unique_ptr<Stream>, max_viewers> streams;
   lws* input_viewer = nullptr;

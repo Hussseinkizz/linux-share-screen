@@ -1,4 +1,3 @@
-import { randomInt } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { caddyBinary, stateDir } from "./paths";
@@ -11,19 +10,13 @@ export interface CaddyOptions {
 	upstreamPort: number;
 	cert: string;
 	key: string;
-	code: string;
-	tokenLink: string;
-}
-
-export function generateShortCode(): string {
-	return String(randomInt(100000, 1000000));
 }
 
 function quote(value: string): string {
 	return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-function caddyfile({ host, port, upstreamPort, cert, key, code, tokenLink }: CaddyOptions): string {
+function caddyfile({ host, port, upstreamPort, cert, key }: CaddyOptions): string {
 	return [
 		"{",
 		"\tadmin off",
@@ -33,7 +26,6 @@ function caddyfile({ host, port, upstreamPort, cert, key, code, tokenLink }: Cad
 		"",
 		`https://${host}:${port} {`,
 		`\ttls ${quote(cert)} ${quote(key)}`,
-		`\tredir /${code} ${quote(tokenLink)} 302`,
 		`\treverse_proxy 127.0.0.1:${upstreamPort}`,
 		"}",
 		"",
@@ -41,9 +33,9 @@ function caddyfile({ host, port, upstreamPort, cert, key, code, tokenLink }: Cad
 }
 
 /**
- * Local sharing front end. Caddy terminates TLS on the LAN port, maps a short
- * numeric path to the token link, and proxies everything else to the engine on
- * loopback. This mirrors the cloudflared role in internet mode.
+ * Local sharing front end. Caddy terminates TLS on the LAN port and proxies
+ * everything, including the /share code page, to the engine on loopback. This
+ * mirrors the cloudflared role in internet mode.
  */
 export class CaddyManager {
 	private proc: Bun.Subprocess<"ignore", "ignore", "pipe"> | null = null;

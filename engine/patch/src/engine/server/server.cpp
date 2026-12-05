@@ -638,6 +638,44 @@ int callback(lws* wsi, lws_callback_reasons reason, void* user, void* in, size_t
         s->expireGrants();
         return jsonResponse(wsi, response, HTTP_STATUS_OK, "{\"revoked\":true}");
       }
+      if (path == "/share/resolve") {
+        if (!response) return -1;
+        if (lws_hdr_total_length(wsi, WSI_TOKEN_GET_URI) <= 0) {
+          return errorResponse(wsi, response, HTTP_STATUS_METHOD_NOT_ALLOWED, "method_not_allowed");
+        }
+        if (s->config.share_code.empty() || s->config.token.empty()) {
+          return errorResponse(wsi, response, HTTP_STATUS_NOT_FOUND, "not_found");
+        }
+        if (!allowedOrigin(s->config, wsi)) return errorResponse(wsi, response, HTTP_STATUS_FORBIDDEN, "forbidden");
+        const auto now = std::chrono::steady_clock::now();
+        char peer[64] = {};
+        lws_get_peer_simple(wsi, peer, sizeof(peer));
+        auto& attempts = s->resolve_attempts[peer];
+        while (!attempts.empty() && now - attempts.front() > std::chrono::seconds(60)) attempts.pop_front();
+        const bool limited = attempts.size() >= 8;
+        attempts.push_back(now);
+        if (s->resolve_attempts.size() > 4096)
+          for (auto it = s->resolve_attempts.begin(); it != s->resolve_attempts.end();)
+            it->second.empty() ? it = s->resolve_attempts.erase(it) : ++it;
+        if (limited) return errorResponse(wsi, response, 429, "slow_down");
+        char arg[32] = {};
+        std::string code;
+        bool seen = false;
+        for (int index = 0; lws_hdr_fragment_length(wsi, WSI_TOKEN_HTTP_URI_ARGS, index) > 0; ++index) {
+          const int length = lws_hdr_copy_fragment(wsi, arg, sizeof(arg), WSI_TOKEN_HTTP_URI_ARGS, index);
+          if (length < 0) return errorResponse(wsi, response, HTTP_STATUS_BAD_REQUEST, "invalid_query");
+          const std::string pair(arg, size_t(length));
+          if (pair.rfind("code=", 0) == 0) {
+            if (seen) return errorResponse(wsi, response, HTTP_STATUS_BAD_REQUEST, "invalid_code");
+            seen = true;
+            code = pair.substr(5);
+          }
+        }
+        if (!seen || !secretEqual(code, s->config.share_code)) {
+          return errorResponse(wsi, response, HTTP_STATUS_FORBIDDEN, "wrong_code");
+        }
+        return jsonResponse(wsi, response, HTTP_STATUS_OK, "{\"token\":\"" + s->config.token + "\"}");
+      }
       if (path == "/metrics" || path == "/capabilities" || path == "/screenshot.png") {
         if (lws_hdr_total_length(wsi, WSI_TOKEN_GET_URI) <= 0) {
           return errorResponse(wsi, response, HTTP_STATUS_METHOD_NOT_ALLOWED, "method_not_allowed");
@@ -669,6 +707,10 @@ int callback(lws* wsi, lws_callback_reasons reason, void* user, void* in, size_t
       std::string file; const char* mime = nullptr; const char* headers = nullptr; int headerCount = 0;
       if (path == "/" || path == "/index.html") {
         file=s->config.viewer+"/index.html"; mime="text/html";
+        headers=viewerHtmlHeaders; headerCount=int(sizeof(viewerHtmlHeaders)-1);
+      }
+      if (path == "/share") {
+        file=s->config.viewer+"/share.html"; mime="text/html";
         headers=viewerHtmlHeaders; headerCount=int(sizeof(viewerHtmlHeaders)-1);
       }
       if (path == "/viewer.js") {

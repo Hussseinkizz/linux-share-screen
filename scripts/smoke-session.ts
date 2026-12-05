@@ -7,6 +7,7 @@
  * session (WAYLAND_DISPLAY or DISPLAY) for capture.
  */
 import { SessionManager } from "../src/bun/session";
+import { tokenFile } from "../src/bun/token";
 
 const mode = (process.argv[2] ?? "lan") as "lan" | "internet";
 const manager = new SessionManager();
@@ -19,7 +20,7 @@ const state = await manager.start(mode);
 console.log("status:", state.status);
 console.log("link:", state.link ?? "(none)");
 
-if (state.status !== "sharing" || !state.link) {
+if (state.status !== "sharing" || !state.link || !state.code) {
 	console.error("session did not start");
 	for (const line of state.logs) console.error(" ", line);
 	process.exit(1);
@@ -32,15 +33,33 @@ if (mode === "internet") {
 	// prints it. Look it up too early and the local resolver caches NXDOMAIN.
 	await Bun.sleep(10000);
 }
-if (mode === "lan") {
-	const redirect = await fetch(state.link, { redirect: "manual" });
-	const location = redirect.headers.get("location") ?? "";
-	const ok = redirect.status === 302 && location.includes("#token=");
-	console.log(`short link HTTP ${redirect.status}${ok ? ", redirects to the token link" : ` (${location || "no location"})`}`);
-	if (!ok) {
-		console.error("short link did not redirect to the token link");
-		process.exit(1);
-	}
+const share = await fetch(`${base}/share`);
+const shareBody = await share.text();
+console.log(`share page HTTP ${share.status}, ${shareBody.length} bytes`);
+if (!share.ok || !shareBody.includes("share/resolve")) {
+	console.error("/share did not serve the code page");
+	process.exit(1);
+}
+const wrongCode = state.code === "0000" ? "9999" : "0000";
+const wrong = await fetch(`${base}/share/resolve?code=${wrongCode}`);
+console.log(`wrong code HTTP ${wrong.status}`);
+if (wrong.status !== 403) {
+	console.error("a wrong code must be rejected with 403");
+	process.exit(1);
+}
+const resolve = await fetch(`${base}/share/resolve?code=${state.code}`);
+const body = await resolve.json().catch(() => null);
+console.log(`resolve HTTP ${resolve.status}`);
+if (resolve.status !== 200 || body?.token !== (await Bun.file(tokenFile()).text()).trim()) {
+	console.error("resolving the code did not return the session token");
+	process.exit(1);
+}
+for (let attempt = 0; attempt < 8; attempt++) await fetch(`${base}/share/resolve?code=${wrongCode}`);
+const limited = await fetch(`${base}/share/resolve?code=${state.code}`);
+console.log(`after ${limited.status === 429 ? "8" : "?"} bad attempts, valid code HTTP ${limited.status}`);
+if (limited.status !== 429) {
+	console.error("rate limiting did not kick in");
+	process.exit(1);
 }
 let ok = false;
 for (let attempt = 0; attempt < 30 && !ok; attempt++) {

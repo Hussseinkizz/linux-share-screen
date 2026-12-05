@@ -79,6 +79,7 @@ Name=Linux Screen Share
 Comment=Share this Linux screen to any TV or browser
 Exec=$BIN_DIR/linux-screen-share
 Icon=linux-screen-share
+StartupWMClass=screen-share
 Categories=Network;RemoteAccess;
 Terminal=false
 DESKTOP

@@ -27,6 +27,11 @@ Changes in `engine/patch/` (copied over the pinned checkout by
 - `src/engine/backends/linux/wayland/input.cpp`, virtual pointer is
   optional; pointer jobs no-op with a stderr notice when the compositor
   offers no virtual-pointer protocol.
+- `src/engine/server/config.hpp`, `config.cpp`, `server.hpp`, `server.cpp` -
+  new `--share-code NNNN` flag: the engine serves `/share` (the code entry
+  page from the viewer dir) and `GET /share/resolve?code=NNNN`, which hands
+  the session token to a visitor presenting the right code, with a per-IP
+  rate limit (8 attempts per minute) and an Origin check.
 - `src/protocol/index.ts`, allows the viewer's `/audio` socket target.
 - `viewer/main.ts`, desktop audio playback with a mute control, and a larger
   adaptive jitter buffer (100 ms startup hold, 150 ms cap) for smoother

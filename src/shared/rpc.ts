@@ -5,6 +5,7 @@ export interface ShareState {
 	status: Status;
 	mode: Mode;
 	link: string | null;
+	code: string | null;
 	error: string | null;
 	logs: string[];
 	lanIp: string | null;

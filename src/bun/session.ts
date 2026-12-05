@@ -1,6 +1,7 @@
 import type { Mode, ShareState, Status } from "@/shared/rpc";
+import { randomInt } from "node:crypto";
 import { APP_VERSION } from "../shared/version";
-import { CaddyManager, generateShortCode } from "./caddy";
+import { CaddyManager } from "./caddy";
 import { ensureCert } from "./certs";
 import { readConfig, writeConfig } from "./config";
 import { log } from "./log";
@@ -45,6 +46,8 @@ export class SessionManager {
 	private status: Status = "idle";
 	private mode: Mode = readConfig().mode ?? "internet";
 	private link: string | null = null;
+	/** Four-digit code for the /share page; fresh every launch. */
+	private code: string | null = null;
 	private error: string | null = null;
 	private audio = readConfig().audio ?? true;
 	private named = readConfig().namedTunnel;
@@ -59,6 +62,7 @@ export class SessionManager {
 			status: this.status,
 			mode: this.mode,
 			link: this.link,
+			code: this.code,
 			error: this.error,
 			logs: log.tail(20),
 			lanIp: pickLanIp(),
@@ -185,7 +189,8 @@ export class SessionManager {
 
 		let base: string;
 		let lanCerts: { cert: string; key: string } | null = null;
-		const args = [engineBinary(), "--backend", backend, "--port", String(enginePort), "--token-file", tokenFile(), "--viewer-dir", viewerDir(), ...this.bitrateFlags(mode), ...this.audioFlags()];
+		this.code = String(randomInt(1000, 10000));
+		const args = [engineBinary(), "--backend", backend, "--port", String(enginePort), "--token-file", tokenFile(), "--viewer-dir", viewerDir(), "--share-code", this.code, ...this.bitrateFlags(mode), ...this.audioFlags()];
 
 		if (mode === "internet" && named?.token && named.hostname) {
 			await this.tunnel.startNamed(named.token);
@@ -220,21 +225,16 @@ export class SessionManager {
 		this.pumpStderr(proc);
 		await this.waitForReady(proc);
 		if (mode === "lan" && lanCerts) {
-			const code = generateShortCode();
 			await this.caddy.start({
 				host: new URL(base).hostname,
 				port: publicPort,
 				upstreamPort: enginePort,
 				cert: lanCerts.cert,
 				key: lanCerts.key,
-				code,
-				tokenLink: `${base}/#token=${token}`,
 			});
-			this.link = `${base}/${code}`;
-			log.add(`short link ready: /${code}`);
-		} else {
-			this.link = `${base}/#token=${token}`;
 		}
+		this.link = `${base}/share`;
+		log.add(`share code ready: ${this.code}`);
 		writeConfig({ mode, port: publicPort });
 		log.add(`sharing ready on port ${publicPort}`);
 		if (mode === "internet") {
@@ -331,6 +331,7 @@ export class SessionManager {
 		try {
 			await this.stopChildren();
 			this.link = null;
+			this.code = null;
 			this.error = null;
 			this.setStatus("idle");
 		} finally {

@@ -107,10 +107,12 @@ OpenSSL, so no system packages are needed for it. If an old release reports
 2. Choose a mode:
    - Internet: works on any network, including TVs. Recommended. A new link
      can take up to a minute before other devices resolve it.
-   - Home network: direct connection on the same Wi-Fi. Type the short address
-     shown in the app; the other device shows a certificate warning once.
+   - Home network: direct connection on the same Wi-Fi. The other device
+     shows a certificate warning once.
 3. Press Share my screen.
-4. On the other device, open the copied link or scan the QR code.
+4. On the other device, open the address shown in the app (it ends in
+   `/share`) and type the 4-digit code, or scan the QR code — the code is
+   filled in for you. There is no token in the link.
 5. Open the Preview tab to check the frame locally.
 
 Stop sharing with Stop sharing. Closing the app always stops the session.
